@@ -56,12 +56,35 @@ const NewsContextProvider = ({ children }) => {
 
             const rawArticles = res.data.articles || [];
 
-            // --- DEDUPLICATION LOGIC ---
-            const uniqueArticles = rawArticles.filter((article, index, self) =>
-                index === self.findIndex((a) => (
-                    a.title === article.title || a.url === article.url
-                ))
-            );
+            // // --- DEDUPLICATION LOGIC ---
+            // const uniqueArticles = rawArticles.filter((article, index, self) =>
+            //     index === self.findIndex((a) => (
+            //         a.title === article.title || a.url === article.url
+            //     ))
+            // );
+            // --- IMPROVED DEDUPLICATION LOGIC ---
+            // Detects same stories from different sources (CNN vs BBC)
+            const seenTitles = new Set();
+            const uniqueArticles = rawArticles.filter((article) => {
+                if (!article.title) return false;
+
+                // Create a "clean" version of the title to compare:
+                // 1. Convert to lowercase
+                // 2. Remove source branding (text after " - " or " | ")
+                // 3. Remove non-alphanumeric characters
+                const cleanTitle = article.title
+                    .toLowerCase()
+                    .split(/ - | \| /)[0]
+                    .replace(/[^a-z0-9]/g, "")
+                    .trim();
+
+                if (seenTitles.has(cleanTitle)) {
+                    return false; // Skip if we've seen this story already
+                }
+
+                seenTitles.add(cleanTitle);
+                return true;
+            });
 
             setNews(uniqueArticles);
         } catch (err) {
